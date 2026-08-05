@@ -1,0 +1,25 @@
+```handlebars
+<h1>Canteen</h1>
+
+{{#each food}}
+
+<p>
+
+{{name}}
+
+Price: {{price}}
+
+<form action="/order/create" method="POST">
+
+<input type="hidden" name="food_id" value="{{food_id}}">
+
+<input type="number" name="quantity" value="1" min="1">
+
+<button>Order</button>
+
+</form>
+
+</p>
+
+{{/each}}
+```

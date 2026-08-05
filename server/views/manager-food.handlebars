@@ -1,0 +1,34 @@
+<h1>Food Management</h1>
+
+<form action="/manager/food/add" method="POST">
+
+<input name="name" placeholder="Food Name">
+
+<input name="category" placeholder="Category">
+
+<input name="price" placeholder="Price">
+
+<button>Add Food</button>
+
+</form>
+
+<hr>
+
+{{#each food}}
+
+<p>
+{{food_id}} -
+{{name}} -
+{{price}}
+
+<form action="/manager/food/delete" method="POST">
+
+<input type="hidden" name="food_id" value="{{food_id}}">
+
+<button>Delete</button>
+
+</form>
+
+</p>
+
+{{/each}}

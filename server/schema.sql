@@ -1,87 +1,78 @@
-CREATE TABLE ORDER
+CREATE TABLE IF NOT EXISTS CUSTOMER_ORDER
 (
-  order_id INT NOT NULL,
-  order_time INT NOT NULL,
-  status INT NOT NULL,
-  total_amount INT NOT NULL,
-  PRIMARY KEY (order_id)
+    order_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INT NOT NULL,
+    order_time DATETIME NOT NULL,
+    status INT NOT NULL,
+    total_amount DECIMAL(10,2) NOT NULL,
+
+    FOREIGN KEY (user_id) REFERENCES USER_TABLE(user_id)
 );
 
-CREATE TABLE CANTEEN
+CREATE TABLE IF NOT EXISTS CANTEEN
 (
-  canteen_id INT NOT NULL,
-  name INT NOT NULL,
-  image_url INT NOT NULL,
-  order_id INT NOT NULL,
-  PRIMARY KEY (canteen_id),
-  FOREIGN KEY (order_id) REFERENCES ORDER(order_id),
-  UNIQUE (name)
+    canteen_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name VARCHAR(100) NOT NULL UNIQUE,
+    image_url VARCHAR(255) NOT NULL
 );
 
-CREATE TABLE USER
+CREATE TABLE IF NOT EXISTS USER_TABLE
 (
-  user_id INT NOT NULL,
-  name INT NOT NULL,
-  email INT NOT NULL,
-  password INT NOT NULL,
-  role INT NOT NULL,
-  canteen_id INT NOT NULL,
-  order_id INT NOT NULL,
-  PRIMARY KEY (user_id),
-  FOREIGN KEY (canteen_id) REFERENCES CANTEEN(canteen_id),
-  FOREIGN KEY (order_id) REFERENCES ORDER(order_id),
-  UNIQUE (email)
+    user_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name VARCHAR(100) NOT NULL,
+    email VARCHAR(100) NOT NULL UNIQUE,
+    password VARCHAR(100) NOT NULL,
+    role VARCHAR(100) NOT NULL,
+    canteen_id INT,
+    order_id INT,
+
+    FOREIGN KEY (canteen_id) REFERENCES CANTEEN(canteen_id),
+    FOREIGN KEY (order_id) REFERENCES CUSTOMER_ORDER(order_id)
 );
 
-CREATE TABLE WEEKLY_SCHEDULE
+CREATE TABLE IF NOT EXISTS WEEKLY_SCHEDULE
 (
-  weekday INT NOT NULL,
-  open_time INT NOT NULL,
-  close_time INT NOT NULL,
-  canteen_id INT NOT NULL,
-  PRIMARY KEY (weekday, canteen_id),
-  FOREIGN KEY (canteen_id) REFERENCES CANTEEN(canteen_id)
+    weekday INT NOT NULL,
+    open_time TIME NOT NULL,
+    close_time TIME NOT NULL,
+    canteen_id INT NOT NULL,
+
+    PRIMARY KEY (weekday, canteen_id),
+    FOREIGN KEY (canteen_id) REFERENCES CANTEEN(canteen_id)
 );
 
-CREATE TABLE FOOD_ITEM
+CREATE TABLE IF NOT EXISTS FOOD_ITEM
 (
-  food_id INT NOT NULL,
-  name INT NOT NULL,
-  category INT NOT NULL,
-  price INT NOT NULL,
-  is_available INT NOT NULL,
-  canteen_id INT NOT NULL,
-  PRIMARY KEY (food_id),
-  FOREIGN KEY (canteen_id) REFERENCES CANTEEN(canteen_id)
+    food_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name VARCHAR(100) NOT NULL,
+    category VARCHAR(50) NOT NULL,
+    price DECIMAL(10,2) NOT NULL,
+    is_available INT NOT NULL,
+    canteen_id INT,
+
+    FOREIGN KEY (canteen_id) REFERENCES CANTEEN(canteen_id)
 );
 
-CREATE TABLE ITEM
+CREATE TABLE IF NOT EXISTS ITEM
 (
-  item_id INT NOT NULL,
-  item_name INT NOT NULL,
-  quantity INT NOT NULL,
-  unit INT NOT NULL,
-  reorder_level INT NOT NULL,
-  canteen_id INT NOT NULL,
-  PRIMARY KEY (item_id),
-  FOREIGN KEY (canteen_id) REFERENCES CANTEEN(canteen_id)
+    item_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    item_name VARCHAR(100) NOT NULL,
+    quantity INT NOT NULL,
+    unit VARCHAR(20) NOT NULL,
+    reorder_level INT NOT NULL,
+    canteen_id INT,
+
+    FOREIGN KEY (canteen_id) REFERENCES CANTEEN(canteen_id)
 );
 
-CREATE TABLE ORDER_ITEM
+CREATE TABLE IF NOT EXISTS ORDER_ITEM
 (
-  quantity INT NOT NULL,
-  subtotal INT NOT NULL,
-  order_id INT NOT NULL,
-  food_id INT NOT NULL,
-  PRIMARY KEY (quantity, order_id),
-  FOREIGN KEY (order_id) REFERENCES ORDER(order_id),
-  FOREIGN KEY (food_id) REFERENCES FOOD_ITEM(food_id)
-);
+    order_id INT NOT NULL,
+    food_id INT NOT NULL,
+    quantity INT NOT NULL,
+    subtotal DECIMAL(10,2) NOT NULL,
 
-CREATE TABLE USER_PHONE
-(
-  phone INT NOT NULL,
-  user_id INT NOT NULL,
-  PRIMARY KEY (phone, user_id),
-  FOREIGN KEY (user_id) REFERENCES USER(user_id)
+    PRIMARY KEY (order_id, food_id),
+    FOREIGN KEY (order_id) REFERENCES CUSTOMER_ORDER(order_id),
+    FOREIGN KEY (food_id) REFERENCES FOOD_ITEM(food_id)
 );

@@ -1,0 +1,36 @@
+```handlebars
+<h1>Inventory</h1>
+
+<form action="/employee/inventory/add" method="POST">
+
+<input name="item_name">
+
+<input name="quantity">
+
+<input name="unit">
+
+<button>Add Item</button>
+
+</form>
+
+<hr>
+
+{{#each items}}
+
+<p>
+
+{{item_name}}
+({{quantity}} {{unit}})
+
+<form action="/employee/inventory/delete" method="POST">
+
+<input type="hidden" name="item_id" value="{{item_id}}">
+
+<button>Delete</button>
+
+</form>
+
+</p>
+
+{{/each}}
+```

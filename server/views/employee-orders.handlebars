@@ -1,0 +1,22 @@
+
+<h1>Orders</h1>
+
+{{#each orders}}
+
+<p>
+
+Order {{order_id}}
+
+Status : {{status}}
+
+<form action="/employee/orders/complete" method="POST">
+
+<input type="hidden" name="order_id" value="{{order_id}}">
+
+<button>Complete</button>
+
+</form>
+
+</p>
+
+{{/each}}

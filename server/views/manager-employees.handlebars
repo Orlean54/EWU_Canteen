@@ -1,0 +1,35 @@
+```handlebars
+<h1>Employee Management</h1>
+
+<form action="/manager/employees/add" method="POST">
+
+<input name="name">
+
+<input name="email">
+
+<input name="password">
+
+<button>Add Employee</button>
+
+</form>
+
+<hr>
+
+{{#each employees}}
+
+<p>
+
+{{name}}
+
+<form action="/manager/employees/delete" method="POST">
+
+<input type="hidden" name="user_id" value="{{user_id}}">
+
+<button>Delete</button>
+
+</form>
+
+</p>
+
+{{/each}}
+```
