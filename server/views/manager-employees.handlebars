@@ -1,4 +1,4 @@
-```handlebars
+
 <h1>Employee Management</h1>
 
 <form action="/manager/employees/add" method="POST">
@@ -23,13 +23,10 @@
 
 <form action="/manager/employees/delete" method="POST">
 
-<input type="hidden" name="user_id" value="{{user_id}}">
-
-<button>Delete</button>
+<input type="hidden" name="user_id" value="{{user_id}}"> <button>Delete</button>
 
 </form>
 
 </p>
 
 {{/each}}
-```

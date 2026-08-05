@@ -106,10 +106,10 @@ app.post("/login", (req, res) => {
             return res.redirect("/admin/users");
 
         case "manager":
-            return res.redirect("/manager/food");
+            return res.redirect("/manager");
 
         case "employee":
-            return res.redirect("/employee/orders");
+            return res.redirect("/employee");
 
         case "student":
             return res.redirect("/canteen");
@@ -175,6 +175,10 @@ app.post("/admin/users/delete", requireRole("admin"), (req, res) => {
 
 
 //=============================MANAGER ROUTES=============================
+
+app.get("/manager", requireRole("manager"), (req, res) => {
+    res.render("manager")
+})
 
 app.get("/manager/food", requireRole("manager"), (req, res) => {
 
@@ -266,6 +270,9 @@ app.post("/manager/employees/delete", requireRole("manager"), (req, res) => {
 
 //=============================EMPLOYEE ROUTES=============================
 
+app.get("/employee", requireRole("employee"), (req, res) => {
+    res.render("employee")
+})
 
 app.get("/employee/orders", requireRole("employee"), (req, res) => {
 
