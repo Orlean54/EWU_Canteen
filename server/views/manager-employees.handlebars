@@ -3,30 +3,47 @@
 
 <form action="/manager/employees/add" method="POST">
 
-<input name="name">
+<input name="name" placeholder="name">
 
-<input name="email">
+<input name="email" placeholder="email">
 
-<input name="password">
+<input name="password" placeholder="password">
 
 <button>Add Employee</button>
 
-</form>
 
-<hr>
+
+<table border="1">
+
+<tr>
+    <th>ID</th>
+    <th>Name</th>
+    <th>Email</th>
+    <th>Delete</th>
+</tr>
 
 {{#each employees}}
 
-<p>
+<tr>
 
-{{name}}
+<td>{{user_id}}</td>
+<td>{{name}}</td>
+<td>{{email}}</td>
+
+<td>
 
 <form action="/manager/employees/delete" method="POST">
 
-<input type="hidden" name="user_id" value="{{user_id}}"> <button>Delete</button>
+<input type="hidden" name="user_id" value="{{user_id}}">
+
+<button>Delete</button>
 
 </form>
 
-</p>
+</td>
+
+</tr>
 
 {{/each}}
+
+</table>
