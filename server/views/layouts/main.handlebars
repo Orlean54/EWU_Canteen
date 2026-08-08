@@ -3,10 +3,37 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="/css/style.css"> 
     <!--link rel="stylesheet" href="/css/login.css"-->
     <title>EWU Cafeteria Management System</title>
 </head>
-<body>
-    {{{body}}}
-</body>
+    <body>
+
+        {{#if user}}
+            <nav class="top-bar">
+
+                <div class="top-bar-title">
+                    
+                    {{#if (eq user.role "employee")}}
+                        <a href="/employee" class="logout-btn">EWU Cafeteria Management System</a>
+                    {{else if (eq user.role "manager")}}
+                        <a href="/manager" class="logout-btn">EWU Cafeteria Management System</a>
+                    {{else if (eq user.role "student")}}
+                        <a href="/student" class="logout-btn">EWU Cafeteria Management System</a>
+                    {{/if}}
+
+                </div>
+
+                <div>
+                    <a href="/logout" class="logout-btn">
+                        Logout
+                    </a>
+                </div>
+
+            </nav>
+        {{/if}}
+
+        {{{body}}}
+
+    </body>
 </html>

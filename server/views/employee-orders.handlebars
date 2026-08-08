@@ -1,22 +1,63 @@
 
-<h1>Orders</h1>
+<div class="container">
 
-{{#each orders}}
+    <h1>Orders</h1>
 
-<p>
+    <table>
 
-Order {{order_id}}
+        <thead>
+            <tr>
+                <th>Order ID</th>
+                <th>Status</th>
+                <th>Action</th>
+            </tr>
+        </thead>
 
-Status : {{status}}
+        <tbody>
 
-<form action="/employee/orders/complete" method="POST">
+            {{#each orders}}
 
-<input type="hidden" name="order_id" value="{{order_id}}">
+            <tr>
 
-<button>Complete</button>
+                <td>
+                    {{order_id}}
+                </td>
 
-</form>
+                <td>
+                    {{status}}
+                </td>
 
-</p>
+                <td>
 
-{{/each}}
+                    <form
+                        action="/employee/orders/complete"
+                        method="POST"
+                        style="margin: 0;"
+                    >
+
+                        <input
+                            type="hidden"
+                            name="order_id"
+                            value="{{order_id}}"
+                        >
+
+                        <button type="submit">
+                            Complete
+                        </button>
+
+                    </form>
+
+                </td>
+
+            </tr>
+
+            {{/each}}
+
+        </tbody>
+
+    </table>
+
+    <br>
+
+
+</div>

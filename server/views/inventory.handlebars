@@ -1,0 +1,81 @@
+
+<h1>Inventory</h1>
+
+<form action="/inventory/add" method="POST">
+
+    <input name="item_name" placeholder="Name">
+
+    <input name="quantity" placeholder="Quantity">
+
+    <input name="unit_price" placeholder="Unit price(Tk)">
+
+    <button>Add Item</button>
+
+</form>
+
+<hr>
+
+
+<table border="1">
+
+    <tr>
+        <th>Item</th>
+        <th>Quantity</th>
+        <th>Price(Tk)</th>
+        <th>Total Price(Tk)</th>
+        <th>Delete</th>
+        <th>Update</th>
+    </tr>
+
+    {{#each items}}
+
+    <tr>
+
+        <td>{{item_name}}</td>
+        <td>{{quantity}}</td>
+        <td>{{unit_price}}</td>
+        <td>{{total_price}}</td>
+
+        <td>
+            <form action="/inventory/delete" method="POST">
+                <input type="hidden" name="item_id" value="{{item_id}}">
+                <button>Delete</button>
+            </form>
+        </td>
+
+
+        <td>
+            
+            <form action="/inventory/change" method="POST"
+                style="display: flex; flex-direction: row; align-items: center; gap: 5px;"
+
+            >
+
+                <input type="hidden" name="item_id" value="{{item_id}}">
+
+                <button name="change" value="-1">−</button>
+
+                <input
+                    type="number"
+                    name="amount"
+                    value="1"
+                    min="1"
+                >
+
+                <button name="change" value="1">+</button>
+            </form>
+
+        </td>
+
+
+
+
+
+    </tr>
+
+
+
+    {{/each}}
+
+</table>
+

@@ -2,15 +2,32 @@ const Database = require("better-sqlite3");
 const fs = require("fs");
 const path = require("path");
 
-const dbFolder = path.join(__dirname, "database");
+const dbFolder = global.userDataPath ||
+    path.join(__dirname, "database");
 
-if (!fs.existsSync(dbFolder)) {
-    fs.mkdirSync(dbFolder);
+fs.mkdirSync(dbFolder, {
+    recursive: true
+});
+
+const dbPath = path.join(dbFolder, "server.db");
+
+const firstRun = !fs.existsSync(dbPath);
+
+const db = new Database(dbPath);
+
+if (firstRun) {
+
+    const schemaPath = path.join(
+        __dirname,
+        "schema.sql"
+    );
+
+    const schema = fs.readFileSync(
+        schemaPath,
+        "utf8"
+    );
+
+    db.exec(schema);
 }
-
-const db = new Database(path.join(dbFolder, "server.db"));
-
-const schema = fs.readFileSync("schema.sql", "utf8");
-db.exec(schema);
 
 module.exports = db;

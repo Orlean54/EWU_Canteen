@@ -1,14 +1,35 @@
 const express = require('express');
+const path = require('path');
 const { engine } = require('express-handlebars');
 const db = require('./database');
 const session = require('express-session')
 const app = express();
 
-app.use(express.urlencoded({ extended: true }));
-app.use(express.static('public'));
 
-app.engine('handlebars', engine());
+app.use(express.urlencoded({ extended: true }));
+app.use(express.static(path.join(__dirname, 'public')));
+
+app.engine('handlebars', engine({
+    helpers: {
+        eq: (a, b) => a === b
+    }
+}));
+
+app.set("views", path.join(__dirname, "views"));
 app.set('view engine', 'handlebars');
+
+
+
+app.use(session({
+    secret: "mysecretkey",
+    resave: false,
+    saveUninitialized: false
+}));
+
+app.use((req, res, next) => {
+    res.locals.user = req.session.user;
+    next();
+});
 
 function checkAdmin() {
     return !!db.prepare(
@@ -16,24 +37,20 @@ function checkAdmin() {
     ).get();
 }
 
-function requireRole(role) {
-
+function requireRole(...roles) {
     return (req, res, next) => {
 
         if (!req.session.user) {
             return res.redirect("/");
         }
 
-        if (req.session.user.role !== role) {
+        if (!roles.includes(req.session.user.role)) {
             return res.send("Access denied.");
         }
 
         next();
-
     };
-
 }
-
 app.use((req, res, next) => {
     if (!checkAdmin() &&
         req.path !== "/setup" &&            //prevents infinite return loops
@@ -43,13 +60,6 @@ app.use((req, res, next) => {
 
     next();
 });
-
-
-app.use(session({
-    secret: "mysecretkey",
-    resave: false,
-    saveUninitialized: false
-}));
 
 
 app.get("/setup", (req, res) => {
@@ -268,6 +278,9 @@ app.post("/manager/employees/delete", requireRole("manager"), (req, res) => {
 });
 
 
+
+
+
 //=============================EMPLOYEE ROUTES=============================
 
 app.get("/employee", requireRole("employee"), (req, res) => {
@@ -279,7 +292,7 @@ app.get("/employee/orders", requireRole("employee"), (req, res) => {
     const orders = db.prepare(`
         SELECT *
         FROM CUSTOMER_ORDER
-        WHERE status = 0
+        WHERE status = 'cooking'
         ORDER BY order_time
     `).all();
 
@@ -296,60 +309,11 @@ app.post("/employee/orders/complete", requireRole("employee"), (req, res) => {
 
     db.prepare(`
         UPDATE CUSTOMER_ORDER
-        SET status = 1
+        SET status = 'done'
         WHERE order_id = ?
     `).run(order_id);
 
     res.redirect("/employee/orders");
-
-});
-
-
-app.get("/employee/inventory", requireRole("employee"), (req, res) => {
-
-    const items = db.prepare(`
-        SELECT *
-        FROM ITEM
-        ORDER BY item_name
-    `).all();
-
-    res.render("employee-inventory", {
-        items
-    });
-
-});
-
-
-app.post("/employee/inventory/add", requireRole("employee"), (req, res) => {
-
-    const {
-        item_name,
-        quantity,
-        unit,
-        reorder_level
-    } = req.body;
-
-    db.prepare(`
-        INSERT INTO ITEM
-        (item_name, quantity, unit, reorder_level)
-        VALUES (?, ?, ?, ?)
-    `).run(item_name, quantity, unit, reorder_level);
-
-    res.redirect("/employee/inventory");
-
-});
-
-
-app.post("/employee/inventory/delete", requireRole("employee"), (req, res) => {
-
-    const { item_id } = req.body;
-
-    db.prepare(`
-        DELETE FROM ITEM
-        WHERE item_id = ?
-    `).run(item_id);
-
-    res.redirect("/employee/inventory");
 
 });
 
@@ -388,7 +352,7 @@ app.post("/order/create", requireRole("student"), (req, res) => {
     const result = db.prepare(`
         INSERT INTO CUSTOMER_ORDER
         (user_id, order_time, status, total_amount)
-        VALUES (?, datetime('now'), 0, ?)
+        VALUES (?, datetime('now'), 'cooking', ?)
     `).run(req.session.user.user_id, total);
 
     // Get the new order ID
@@ -410,4 +374,81 @@ app.post("/order/create", requireRole("student"), (req, res) => {
 
 });
 
-app.listen(3000);
+
+//=================================MIXED ROUTES===========================
+
+
+
+
+app.get("/inventory", requireRole("manager", "employee"), (req, res) => {
+
+    const items = db.prepare(`
+        SELECT *
+        FROM ITEM
+        ORDER BY item_name
+    `).all();
+
+    res.render("inventory", {
+        items
+    });
+
+});
+
+
+app.post("/inventory/add", requireRole("manager", "employee"), (req, res) => {
+
+    const {
+        item_name,
+        quantity,
+        unit_price
+    } = req.body;
+
+    db.prepare(`
+        INSERT INTO ITEM
+        (item_name, quantity, unit_price)
+        VALUES (?, ?, ?)
+    `).run(item_name, quantity, unit_price);
+
+    res.redirect("/inventory");
+
+});
+
+
+app.post("/inventory/delete", requireRole("manager", "employee"), (req, res) => {
+
+    const { item_id } = req.body;
+
+    db.prepare(`
+        DELETE FROM ITEM
+        WHERE item_id = ?
+    `).run(item_id);
+
+    res.redirect("/inventory");
+
+});
+
+app.post("/inventory/change", requireRole("manager", "employee"), (req, res) => {
+
+    const {
+        item_id,
+        amount,
+        change
+    } = req.body;
+
+    const quantityChange = Number(amount) * Number(change);
+
+    db.prepare(`
+        UPDATE ITEM
+        SET quantity = quantity + ?
+        WHERE item_id = ?
+    `).run(quantityChange, item_id);
+
+    res.redirect("/inventory");
+});
+
+
+const PORT = 3000;
+
+app.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
+});
