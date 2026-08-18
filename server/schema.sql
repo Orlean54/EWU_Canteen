@@ -1,14 +1,3 @@
-CREATE TABLE IF NOT EXISTS CUSTOMER_ORDER
-(
-    order_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id INT NOT NULL,
-    order_time DATETIME NOT NULL,
-    status VARCHAR(100) NOT NULL,
-    total_amount DECIMAL(10,2) NOT NULL,
-
-    FOREIGN KEY (user_id) REFERENCES USER_TABLE(user_id) ON DELETE CASCADE 
-);
-
 
 CREATE TABLE IF NOT EXISTS USER_TABLE
 (
@@ -20,14 +9,21 @@ CREATE TABLE IF NOT EXISTS USER_TABLE
 
 );
 
-CREATE TABLE IF NOT EXISTS WEEKLY_SCHEDULE
+CREATE TABLE IF NOT EXISTS CUSTOMER_ORDER
 (
-    weekday INT NOT NULL,
-    open_time TIME NOT NULL,
-    close_time TIME NOT NULL
+    order_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    food_id INT NOT NULL,
+    FOREIGN KEY (food_id) REFERENCES FOOD_ITEM(food_id)
+    -- we dont want to remove food items if food items are deleted
+    quantity INT NOT NULL,
+    user_id INT NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES USER_TABLE(user_id) ON DELETE CASCADE 
+    order_time DATETIME NOT NULL,
+    status VARCHAR(100) NOT NULL,
+    total_amount DECIMAL(10,2) NOT NULL,  
 );
 
-CREATE TABLE IF NOT EXISTS FOOD_ITEM
+CREATE TABLE IF NOT EXISTS FOOD_ITEM -- menu items
 (
     food_id INTEGER PRIMARY KEY AUTOINCREMENT,
     name VARCHAR(100) NOT NULL,
@@ -37,7 +33,7 @@ CREATE TABLE IF NOT EXISTS FOOD_ITEM
 
 );
 
-CREATE TABLE IF NOT EXISTS ITEM
+CREATE TABLE IF NOT EXISTS ITEM -- inventory items 
 (
     item_id INTEGER PRIMARY KEY AUTOINCREMENT,
     item_name VARCHAR(100) NOT NULL,
@@ -47,17 +43,4 @@ CREATE TABLE IF NOT EXISTS ITEM
     total_price DECIMAL(10,2)
         GENERATED ALWAYS AS (quantity * unit_price) STORED
 
-
-);
-
-CREATE TABLE IF NOT EXISTS ORDER_ITEM
-(
-    order_id INT NOT NULL,
-    food_id INT NOT NULL,
-    quantity INT NOT NULL,
-    subtotal DECIMAL(10,2) NOT NULL,
-
-    PRIMARY KEY (order_id, food_id),
-    FOREIGN KEY (order_id) REFERENCES CUSTOMER_ORDER(order_id),
-    FOREIGN KEY (food_id) REFERENCES FOOD_ITEM(food_id)
 );

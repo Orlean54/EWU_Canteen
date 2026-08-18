@@ -7,18 +7,6 @@ const app = express();
 
 const USER_ROLES = new Set(["manager", "employee", "student"]);
 
-function isPositiveInteger(value) {
-    return Number.isSafeInteger(Number(value)) && Number(value) > 0;
-}
-
-function isNonNegativeNumber(value) {
-    return typeof value === "string" && value.trim() !== "" &&
-        Number.isFinite(Number(value)) && Number(value) >= 0;
-}
-
-function badRequest(res, message) {
-    return res.status(400).send(message);
-}
 
 
 app.use(express.urlencoded({ extended: true }));
@@ -26,7 +14,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 app.engine('handlebars', engine({
     helpers: {
-        eq: (a, b) => a === b
+        eq: (a, b) => a === b //needed for authorizing top bar 
     }
 }));
 
@@ -34,42 +22,26 @@ app.set("views", path.join(__dirname, "views"));
 app.set('view engine', 'handlebars');
 
 
-
 app.use(session({
-    secret: "mysecretkey",
+    secret: "ahsofw73fhawo3h7afowhf9oa8wf9aw8hf",
     resave: false,
     saveUninitialized: false
 }));
 
 app.use((req, res, next) => {
-    res.locals.user = req.session.user;
+    res.locals.user = req.session.user; //makes logged in user available to handlebars template 
     next();
 });
 
-function checkAdmin() {
-    return !!db.prepare(
-        "SELECT user_id FROM USER_TABLE WHERE role = 'admin' LIMIT 1"
-    ).get();
-}
 
-function requireRole(...roles) {
-    return (req, res, next) => {
 
-        if (!req.session.user) {
-            return res.redirect("/");
-        }
 
-        if (!roles.includes(req.session.user.role)) {
-            return res.send("Access denied.");
-        }
 
-        next();
-    };
-}
 app.use((req, res, next) => {
-    if (!checkAdmin() &&
-        req.path !== "/setup" &&            //prevents infinite return loops
-        req.path !== "/setup/create") {
+
+    if (!checkAdmin() &&               //for showing the admin setup portal
+        req.path !== "/setup" &&            
+        req.path !== "/setup/create") {     //prevents infinite return loops
         return res.redirect("/setup");
     }
 
@@ -81,10 +53,12 @@ app.get("/setup", (req, res) => {
     res.render("setup");
 });
 
+
+//CREATION OF ADMIN USER ONLY 
 app.post("/setup/create", (req, res) => {
 
     const { name, email, password } = req.body;
-    if (checkAdmin()) {
+    if (checkAdmin()) {         //if admin user already exist, redirect to login 
         return res.redirect("/");
     }
 
@@ -92,7 +66,6 @@ app.post("/setup/create", (req, res) => {
         return badRequest(res, "Name, email, and password are required.");
     }
  
-                                        //CREATION OF ADMIN USER IF NOT AVAILABLE 
     db.prepare(`
         INSERT INTO USER_TABLE                  
         (name, email, password, role)
@@ -103,37 +76,13 @@ app.post("/setup/create", (req, res) => {
 });
 
 
-function requireLogin(req, res, next) {
-
-    if (!req.session.user) {
-        return res.redirect("/");
-    }
-
-    next();
-}
 
 app.get("/", (req, res) => {
-    res.render("login");
-});
 
-app.get("/invalid-login", (req, res) => {
-    res.render("invalid-login");
-});
-
-app.post("/login", (req, res) => {
-
-    const { email, password } = req.body;
-    const user = db.prepare(`
-        SELECT *
-        FROM USER_TABLE
-        WHERE email = ?
-    `).get(email);
-
-    if (!user || user.password !== password) {
-        return res.redirect("/invalid-login");
+    if (!req.session.user) {
+        return res.redirect("/login");
     }
-
-    req.session.user = user;
+    const user = req.session.user;
     switch (user.role) {
 
         case "admin":
@@ -150,9 +99,10 @@ app.post("/login", (req, res) => {
 
         default:
             return res.send("Unknown role.");
-    }
+        }
+    });
 
-});
+
 
 app.get("/login", (req, res) => {
 
@@ -165,9 +115,33 @@ app.get("/login", (req, res) => {
 });
 
 
+app.post("/login", (req, res) => {
+
+    const { email, password } = req.body;
+    const user = db.prepare(`
+        SELECT *
+        FROM USER_TABLE
+        WHERE email = ?
+    `).get(email);
+
+    req.session.user = user;
+    if (!user || user.password !== password) {
+        return res.redirect("/invalid-login");
+    }
+    
+    return res.redirect("/");
+});
+
+app.get("/invalid-login", (req, res) => {
+    res.render("error", {
+        message: "Wrong Username or Password. Please Try Again.",
+        backUrl: "/login"
+    });
+});
+
 app.get("/logout", (req, res) => {
 
-    req.session.destroy(() => {
+    req.session.destroy(() => { //desroys the sesion token 
         res.redirect("/");
     });
 
@@ -519,12 +493,8 @@ app.post("/inventory/change", requireRole("manager", "employee"), (req, res) => 
 // Keep database errors (such as duplicate emails or deleting a referenced
 // record) from becoming an unhelpful stack trace in the browser.
 app.use((error, req, res, next) => {
-    if (error?.code?.startsWith("SQLITE_CONSTRAINT")) {
-        return res.status(409).send("This change conflicts with existing data.");
-    }
-
     console.error(error);
-    res.status(500).send("Something went wrong. Please try again.");
+    res.status(500).send(error.message);
 });
 
 const PORT = 3000;
@@ -532,3 +502,56 @@ const PORT = 3000;
 app.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`);
 });
+
+
+//==============================HELPER FUNCTIONS===========================
+
+
+function isPositiveInteger(value) {
+    return Number.isSafeInteger(Number(value)) && Number(value) > 0;
+}
+
+function isNonNegativeNumber(value) {
+    return typeof value === "string" && value.trim() !== "" &&
+        Number.isFinite(Number(value)) && Number(value) >= 0;
+}
+
+function badRequest(res, message) {
+    return res.status(400).render("error", {
+        message,
+        backUrl: "/login"
+    });
+}
+
+function checkAdmin() {
+    return !!db.prepare(
+        "SELECT user_id FROM USER_TABLE WHERE role = 'admin' LIMIT 1"
+    ).get();
+}
+
+
+
+function requireLogin(req, res, next) {
+
+    if (!req.session.user) {
+        return res.redirect("/");
+    }
+
+    next();
+}
+
+
+function requireRole(...roles) {
+    return (req, res, next) => {
+
+        if (!req.session.user) {
+            return res.redirect("/"); //if wrong user, redirect to login 
+        }
+
+        if (!roles.includes(req.session.user.role)) { //if wrong role, deny 
+            return res.send("Access denied.");
+        }
+
+        next();
+    };
+}
