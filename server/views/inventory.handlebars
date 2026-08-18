@@ -3,11 +3,11 @@
 
 <form action="/inventory/add" method="POST">
 
-    <input name="item_name" placeholder="Name">
+    <input name="item_name" placeholder="Name" required>
 
-    <input name="quantity" placeholder="Quantity">
+    <input type="number" name="quantity" placeholder="Quantity" min="0" step="1" required>
 
-    <input name="unit_price" placeholder="Unit price(Tk)">
+    <input type="number" name="unit_price" placeholder="Unit price(Tk)" min="0" step="0.01" required>
 
     <button>Add Item</button>
 

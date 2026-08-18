@@ -19,7 +19,9 @@
                     {{else if (eq user.role "manager")}}
                         <a href="/manager" class="logout-btn">EWU Cafeteria Management System</a>
                     {{else if (eq user.role "student")}}
-                        <a href="/student" class="logout-btn">EWU Cafeteria Management System</a>
+                        <a href="/canteen" class="logout-btn">EWU Cafeteria Management System</a>
+                    {{else}}
+                        <a href="/" class="logout-btn">EWU Cafeteria Management System</a>
                     {{/if}}
 
                 </div>

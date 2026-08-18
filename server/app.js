@@ -5,6 +5,21 @@ const db = require('./database');
 const session = require('express-session')
 const app = express();
 
+const USER_ROLES = new Set(["manager", "employee", "student"]);
+
+function isPositiveInteger(value) {
+    return Number.isSafeInteger(Number(value)) && Number(value) > 0;
+}
+
+function isNonNegativeNumber(value) {
+    return typeof value === "string" && value.trim() !== "" &&
+        Number.isFinite(Number(value)) && Number(value) >= 0;
+}
+
+function badRequest(res, message) {
+    return res.status(400).send(message);
+}
+
 
 app.use(express.urlencoded({ extended: true }));
 app.use(express.static(path.join(__dirname, 'public')));
@@ -69,6 +84,13 @@ app.get("/setup", (req, res) => {
 app.post("/setup/create", (req, res) => {
 
     const { name, email, password } = req.body;
+    if (checkAdmin()) {
+        return res.redirect("/");
+    }
+
+    if (!name?.trim() || !email?.trim() || !password) {
+        return badRequest(res, "Name, email, and password are required.");
+    }
  
                                         //CREATION OF ADMIN USER IF NOT AVAILABLE 
     db.prepare(`
@@ -94,19 +116,21 @@ app.get("/", (req, res) => {
     res.render("login");
 });
 
+app.get("/invalid-login", (req, res) => {
+    res.render("invalid-login");
+});
+
 app.post("/login", (req, res) => {
 
     const { email, password } = req.body;
-    console.log(req.body)
-
     const user = db.prepare(`
         SELECT *
         FROM USER_TABLE
-        WHERE email = ? AND password = ?
-    `).get(email, password);
+        WHERE email = ?
+    `).get(email);
 
-    if (!user) {
-        return res.send("Invalid email or password.");
+    if (!user || user.password !== password) {
+        return res.redirect("/invalid-login");
     }
 
     req.session.user = user;
@@ -129,6 +153,17 @@ app.post("/login", (req, res) => {
     }
 
 });
+
+app.get("/login", (req, res) => {
+
+    if (req.session.user) {
+        return res.redirect("/");
+    }
+    else {
+        res.render("login");
+    }
+});
+
 
 app.get("/logout", (req, res) => {
 
@@ -155,9 +190,13 @@ app.get("/admin/users", requireRole("admin"), (req, res) => {
 
 });
 
+
 app.post("/admin/users/add", requireRole("admin"), (req, res) => {
 
     const { name, email, password, role } = req.body;
+    if (!name?.trim() || !email?.trim() || !password || !USER_ROLES.has(role)) {
+        return badRequest(res, "Provide a name, email, password, and valid role.");
+    }
 
     db.prepare(`
         INSERT INTO USER_TABLE
@@ -172,6 +211,9 @@ app.post("/admin/users/add", requireRole("admin"), (req, res) => {
 app.post("/admin/users/delete", requireRole("admin"), (req, res) => {
 
     const { user_id } = req.body;
+    if (!isPositiveInteger(user_id)) {
+        return badRequest(res, "Invalid user ID.");
+    }
 
     db.prepare(`
         DELETE FROM USER_TABLE
@@ -207,6 +249,9 @@ app.get("/manager/food", requireRole("manager"), (req, res) => {
 app.post("/manager/food/add", requireRole("manager"), (req, res) => {
 
     const { name, category, price } = req.body;
+    if (!name?.trim() || !category?.trim() || !isNonNegativeNumber(price)) {
+        return badRequest(res, "Provide a food name, category, and valid price.");
+    }
 
     db.prepare(`
         INSERT INTO FOOD_ITEM
@@ -222,6 +267,9 @@ app.post("/manager/food/add", requireRole("manager"), (req, res) => {
 app.post("/manager/food/delete", requireRole("manager"), (req, res) => {
 
     const { food_id } = req.body;
+    if (!isPositiveInteger(food_id)) {
+        return badRequest(res, "Invalid food ID.");
+    }
 
     db.prepare(`
         DELETE FROM FOOD_ITEM
@@ -252,6 +300,9 @@ app.get("/manager/employees", requireRole("manager"), (req, res) => {
 app.post("/manager/employees/add", requireRole("manager"), (req, res) => {
 
     const { name, email, password } = req.body;
+    if (!name?.trim() || !email?.trim() || !password) {
+        return badRequest(res, "Name, email, and password are required.");
+    }
 
     db.prepare(`
         INSERT INTO USER_TABLE
@@ -266,6 +317,9 @@ app.post("/manager/employees/add", requireRole("manager"), (req, res) => {
 app.post("/manager/employees/delete", requireRole("manager"), (req, res) => {
 
     const { user_id } = req.body;
+    if (!isPositiveInteger(user_id)) {
+        return badRequest(res, "Invalid user ID.");
+    }
 
     db.prepare(`
         DELETE FROM USER_TABLE
@@ -306,11 +360,14 @@ app.get("/employee/orders", requireRole("employee"), (req, res) => {
 app.post("/employee/orders/complete", requireRole("employee"), (req, res) => {
 
     const { order_id } = req.body;
+    if (!isPositiveInteger(order_id)) {
+        return badRequest(res, "Invalid order ID.");
+    }
 
     db.prepare(`
         UPDATE CUSTOMER_ORDER
         SET status = 'done'
-        WHERE order_id = ?
+        WHERE order_id = ? AND status = 'cooking'
     `).run(order_id);
 
     res.redirect("/employee/orders");
@@ -338,37 +395,40 @@ app.get("/canteen", requireRole("student"), (req, res) => {
 app.post("/order/create", requireRole("student"), (req, res) => {
 
     const { food_id, quantity } = req.body;
+    if (!isPositiveInteger(food_id) || !isPositiveInteger(quantity)) {
+        return badRequest(res, "Select a food item and a positive quantity.");
+    }
 
     // Get the food
     const food = db.prepare(`
         SELECT *
         FROM FOOD_ITEM
-        WHERE food_id = ?
+        WHERE food_id = ? AND is_available = 1
     `).get(food_id);
+
+    if (!food) {
+        return badRequest(res, "That food item is not available.");
+    }
 
     const total = food.price * quantity;
 
-    // Create the order
-    const result = db.prepare(`
+    const createOrder = db.transaction(() => {
+        const result = db.prepare(`
         INSERT INTO CUSTOMER_ORDER
         (user_id, order_time, status, total_amount)
         VALUES (?, datetime('now'), 'cooking', ?)
-    `).run(req.session.user.user_id, total);
+        `).run(req.session.user.user_id, total);
 
-    // Get the new order ID
-    const order_id = result.lastInsertRowid;
+        const order_id = result.lastInsertRowid;
 
-    // Add the ordered item
-    db.prepare(`
+        db.prepare(`
         INSERT INTO ORDER_ITEM
         (order_id, food_id, quantity, subtotal)
         VALUES (?, ?, ?, ?)
-    `).run(
-        order_id,
-        food_id,
-        quantity,
-        total
-    );
+        `).run(order_id, food_id, quantity, total);
+    });
+
+    createOrder();
 
     res.redirect("/canteen");
 
@@ -402,6 +462,9 @@ app.post("/inventory/add", requireRole("manager", "employee"), (req, res) => {
         quantity,
         unit_price
     } = req.body;
+    if (!item_name?.trim() || !isNonNegativeNumber(quantity) || !isNonNegativeNumber(unit_price)) {
+        return badRequest(res, "Provide an item name, quantity, and unit price.");
+    }
 
     db.prepare(`
         INSERT INTO ITEM
@@ -417,6 +480,9 @@ app.post("/inventory/add", requireRole("manager", "employee"), (req, res) => {
 app.post("/inventory/delete", requireRole("manager", "employee"), (req, res) => {
 
     const { item_id } = req.body;
+    if (!isPositiveInteger(item_id)) {
+        return badRequest(res, "Invalid item ID.");
+    }
 
     db.prepare(`
         DELETE FROM ITEM
@@ -434,18 +500,32 @@ app.post("/inventory/change", requireRole("manager", "employee"), (req, res) => 
         amount,
         change
     } = req.body;
+    if (!isPositiveInteger(item_id) || !isPositiveInteger(amount) || ![-1, 1].includes(Number(change))) {
+        return badRequest(res, "Invalid inventory update.");
+    }
 
     const quantityChange = Number(amount) * Number(change);
 
     db.prepare(`
         UPDATE ITEM
         SET quantity = quantity + ?
-        WHERE item_id = ?
-    `).run(quantityChange, item_id);
+        WHERE item_id = ? AND quantity + ? >= 0
+    `).run(quantityChange, item_id, quantityChange);
 
     res.redirect("/inventory");
 });
 
+
+// Keep database errors (such as duplicate emails or deleting a referenced
+// record) from becoming an unhelpful stack trace in the browser.
+app.use((error, req, res, next) => {
+    if (error?.code?.startsWith("SQLITE_CONSTRAINT")) {
+        return res.status(409).send("This change conflicts with existing data.");
+    }
+
+    console.error(error);
+    res.status(500).send("Something went wrong. Please try again.");
+});
 
 const PORT = 3000;
 

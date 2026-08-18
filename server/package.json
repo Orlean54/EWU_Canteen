@@ -40,7 +40,8 @@
       "**/node_modules/better-sqlite3/**/*"
     ],
     "win": {
-      "target": "portable"
+      "target": "portable",
+      "signExecutable": false
     }
   }
 }
